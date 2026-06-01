@@ -4,7 +4,7 @@
    - Schriften (Google Fonts): cache-first -> einmal geladen, danach offline verfügbar
    Bei jedem Versionssprung unten die Zahl erhöhen, dann wird der alte Cache automatisch verworfen. */
 
-const CACHE_VERSION = "einkauf-v1";
+const CACHE_VERSION = "einkauf-v2";
 const APP_SHELL = [
   "./",
   "./index.html"

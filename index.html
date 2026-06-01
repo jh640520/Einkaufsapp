@@ -98,9 +98,6 @@
   /* Liste */
   main{flex:1 1 auto;padding:8px 14px 220px;}
   .list-head{display:flex;align-items:center;justify-content:space-between;padding:10px 6px 4px;}
-  .list-title{font-family:"Fraunces",serif;font-size:1.2rem;font-weight:600;display:flex;align-items:center;gap:9px;}
-  .list-title .editname{border:none;background:transparent;color:var(--ink-soft);cursor:pointer;padding:4px;border-radius:8px;}
-  .list-title .editname svg{width:16px;height:16px;display:block;}
   .progress{font-size:.8rem;color:var(--ink-soft);font-weight:600;}
 
   ul.items{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:9px;}
@@ -234,15 +231,71 @@
   .info-block ol{padding-left:20px;margin:8px 0;}
   .info-block li{margin-bottom:6px;}
   .kbd{background:var(--clementine-soft);color:var(--clementine);padding:1px 7px;border-radius:6px;font-weight:700;font-size:.85em;}
+
+  /* Detail-Kopf: Emoji + Name nebeneinander, Name kürzbar */
+  .brand-detail{flex:1 1 auto;align-items:center;}
+  .brand-detail .mark{font-size:1.4rem;}
+  .brand-detail h1{
+    font-family:"Fraunces",serif;font-weight:600;font-size:1.4rem;margin:0;
+    letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .brand-detail .editname{border:none;background:transparent;color:var(--ink-soft);cursor:pointer;padding:4px;border-radius:8px;flex:0 0 auto;}
+  .brand-detail .editname svg{width:17px;height:17px;display:block;}
+
+  /* Listenübersicht */
+  ul.lists{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:11px;}
+  li.list-card{
+    display:flex;align-items:center;gap:14px;background:var(--paper-2);
+    border:1px solid var(--line);border-radius:var(--radius);padding:16px 16px;
+    box-shadow:var(--shadow-sm);cursor:pointer;transition:transform .12s, box-shadow .15s;
+    animation:pop .28s cubic-bezier(.2,.9,.3,1.3);
+  }
+  li.list-card:active{transform:scale(.985);box-shadow:var(--shadow);}
+  .list-card .lc-emoji{
+    flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;
+    font-size:1.5rem;background:#eef3e9;border:1px solid var(--line);
+  }
+  .list-card .lc-body{flex:1 1 auto;min-width:0;}
+  .list-card .lc-name{font-family:"Fraunces",serif;font-weight:600;font-size:1.18rem;line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .list-card .lc-meta{font-size:.84rem;color:var(--ink-soft);font-weight:600;margin-top:3px;}
+  .list-card .lc-count{
+    flex:0 0 auto;min-width:34px;height:34px;padding:0 11px;border-radius:999px;display:grid;place-items:center;
+    font-weight:800;font-size:.95rem;background:var(--leaf);color:#fff;box-shadow:0 3px 10px rgba(47,109,58,.3);
+  }
+  .list-card .lc-count.zero{background:var(--line);color:var(--ink-soft);box-shadow:none;}
+  .list-card .lc-chev{flex:0 0 auto;color:var(--ink-soft);opacity:.5;}
+  .list-card .lc-chev svg{width:20px;height:20px;display:block;}
+  .list-card.new{border-style:dashed;border-color:var(--leaf-2);background:transparent;box-shadow:none;justify-content:center;color:var(--leaf);font-weight:700;font-size:1.02rem;padding:18px;}
+  .list-card.new .lc-plus{font-size:1.3rem;line-height:1;}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="topbar">
+    <!-- Kopf der Listenübersicht -->
+    <div class="topbar" id="headerLists">
       <div class="brand">
         <span class="mark">🛒</span>
-        <h1 id="appTitle">Einkaufsliste</h1>
+        <h1 id="appTitle">Einkaufslisten</h1>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="icon-btn" id="btnMenuLists" aria-label="Menü" title="Menü">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>
+        </button>
+      </div>
+    </div>
+    <!-- Kopf der Artikelansicht -->
+    <div class="topbar" id="headerItems" hidden>
+      <button class="icon-btn" id="btnBack" aria-label="Zurück zur Übersicht" title="Zurück">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="brand brand-detail">
+        <span class="mark" id="curEmoji">🛒</span>
+        <h1 id="curName">Liste</h1>
+        <button class="editname" id="btnEditList" aria-label="Liste bearbeiten">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
       <div style="display:flex;gap:8px;">
         <button class="icon-btn wa" id="btnWhatsapp" aria-label="Per WhatsApp senden" title="Per WhatsApp senden">
@@ -255,25 +308,22 @@
     </div>
   </header>
 
-  <nav class="stores" id="stores"></nav>
+  <!-- Ansicht 1: Listenübersicht -->
+  <main id="viewLists">
+    <ul class="lists" id="listsEl"></ul>
+  </main>
 
-  <main>
+  <!-- Ansicht 2: Artikel einer Liste -->
+  <main id="viewItems" hidden>
     <div class="list-head">
-      <div class="list-title">
-        <span id="curEmoji">🛒</span>
-        <span id="curName">Liste</span>
-        <button class="editname" id="btnEditList" aria-label="Liste bearbeiten">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v16h16v-7M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </div>
       <span class="progress" id="progress"></span>
     </div>
     <ul class="items" id="items"></ul>
   </main>
 </div>
 
-<!-- Komposer -->
-<div class="composer">
+<!-- Komposer (nur in der Artikelansicht sichtbar) -->
+<div class="composer" id="composer" hidden>
   <div class="composer-inner">
     <div class="input-wrap">
       <input type="text" id="addInput" placeholder="Artikel hinzufügen … z.B. 2 Liter Milch" autocomplete="off" enterkeyhint="done">
@@ -300,6 +350,7 @@
 (function(){
   const STORE_KEY = "einkaufsliste.v1";
   const EMOJIS = ["🛒","🏪","🥬","🥖","🧀","🍎","🍷","🧴","💊","🐶","🎁","🔧","🛍️","❄️","🍕"];
+  let toastT=null, hintT=null;   // früh deklariert: hint()/toast() werden teils vor ihrer Definitionszeile aufgerufen
 
   /* ---------- State ---------- */
   let state = load();
@@ -323,30 +374,77 @@
 
   /* ---------- DOM ---------- */
   const $ = id => document.getElementById(id);
-  const storesEl=$("stores"), itemsEl=$("items"), addInput=$("addInput"),
+  const storesEl=$("listsEl"), itemsEl=$("items"), addInput=$("addInput"),
         hintEl=$("hint"), micBtn=$("btnMic"), curName=$("curName"), curEmoji=$("curEmoji"),
         progressEl=$("progress"), toastEl=$("toast");
+  const viewLists=$("viewLists"), viewItems=$("viewItems"),
+        headerLists=$("headerLists"), headerItems=$("headerItems"), composerEl=$("composer");
+
+  /* ---------- Ansicht (Übersicht <-> Detail) ---------- */
+  let currentView = "lists";   // "lists" = Übersicht, "items" = Artikel einer Liste
+
+  function updateChrome(){
+    const inItems = currentView==="items";
+    headerLists.hidden = inItems;
+    headerItems.hidden = !inItems;
+    viewLists.hidden   = inItems;
+    viewItems.hidden   = !inItems;
+    composerEl.hidden  = !inItems;   // Eingabe/Mikro nur in der Artikelansicht
+  }
+
+  function openList(id){
+    state.activeId = id; currentView = "items"; save();
+    // Browser-/Geste-Zurück soll zur Übersicht führen statt die App zu verlassen
+    try{ history.pushState({view:"items",id}, ""); }catch(e){}
+    render();
+    if(addInput) addInput.value="";
+  }
+  function goBack(){
+    currentView = "lists"; render();
+  }
+  // Hardware-/Gesten-Zurücktaste abfangen
+  window.addEventListener("popstate", ()=>{ if(currentView==="items") goBack(); });
 
   /* ---------- Render ---------- */
   function render(){
-    const list = activeList();
-    state.activeId = list.id;
+    updateChrome();
+    if(currentView==="items") renderItems();
+    else renderLists();
+  }
 
-    // Läden-Chips
+  /* Übersicht: alle Listen als Karten */
+  function renderLists(){
     storesEl.innerHTML="";
     state.lists.forEach(l=>{
       const open = l.items.filter(i=>!i.done).length;
-      const chip=document.createElement("button");
-      chip.className="chip"+(l.id===list.id?" active":"");
-      chip.innerHTML=`<span class="emoji">${l.emoji}</span>${esc(l.name)}`+
-        (open?`<span class="count">${open}</span>`:"");
-      chip.onclick=()=>{ state.activeId=l.id; save(); render(); };
-      storesEl.appendChild(chip);
+      const total = l.items.length;
+      const li=document.createElement("li");
+      li.className="list-card";
+      const meta = total
+        ? `${open} offen${open!==total?` · ${total} gesamt`:""}`
+        : "leer";
+      li.innerHTML=`
+        <span class="lc-emoji">${l.emoji}</span>
+        <div class="lc-body">
+          <div class="lc-name">${esc(l.name)}</div>
+          <div class="lc-meta">${meta}</div>
+        </div>
+        <span class="lc-count${open?"":" zero"}">${open}</span>
+        <span class="lc-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>`;
+      li.onclick=()=>openList(l.id);
+      storesEl.appendChild(li);
     });
-    const addChip=document.createElement("button");
-    addChip.className="chip add"; addChip.textContent="+"; addChip.setAttribute("aria-label","Neue Liste");
-    addChip.onclick=openNewListSheet;
-    storesEl.appendChild(addChip);
+    const add=document.createElement("li");
+    add.className="list-card new";
+    add.innerHTML=`<span class="lc-plus">＋</span><span>Neue Liste anlegen</span>`;
+    add.onclick=openNewListSheet;
+    storesEl.appendChild(add);
+  }
+
+  /* Detail: Artikel der aktiven Liste */
+  function renderItems(){
+    const list = activeList();
+    state.activeId = list.id;
 
     // Kopf
     curName.textContent=list.name; curEmoji.textContent=list.emoji;
@@ -443,7 +541,7 @@
     if(cmd && cmd[2].length){
       const nm=cmd[2].charAt(0).toUpperCase()+cmd[2].slice(1);
       const nl={id:uid(),name:nm,emoji:"🛍️",items:[]};
-      state.lists.push(nl); state.activeId=nl.id; save(); render();
+      state.lists.push(nl); save(); render();
       toast(`Liste „${nm}" angelegt`); return;
     }
 
@@ -596,7 +694,7 @@
     $("saveList").onclick=()=>{
       const nm=$("lName").value.trim()||"Liste";
       if(editing){ list.name=nm; list.emoji=chosen; }
-      else { const nl={id:uid(),name:nm,emoji:chosen,items:[]}; state.lists.push(nl); state.activeId=nl.id; }
+      else { const nl={id:uid(),name:nm,emoji:chosen,items:[]}; state.lists.push(nl); /* in Übersicht bleiben */ }
       save(); closeSheet(); render();
     };
     if(editing){
@@ -604,7 +702,7 @@
         if(state.lists.length<=1){ toast("Mindestens eine Liste muss bleiben"); return; }
         if(!confirm(`Liste „${list.name}" wirklich löschen?`)) return;
         state.lists=state.lists.filter(l=>l.id!==list.id);
-        state.activeId=state.lists[0].id; save(); closeSheet(); render(); toast("Liste gelöscht");
+        state.activeId=state.lists[0].id; currentView="lists"; save(); closeSheet(); render(); toast("Liste gelöscht");
       };
     } else { $("cancelList").onclick=closeSheet; }
   }
@@ -652,11 +750,24 @@
     window.open(url,"_blank");
   }
 
-  /* ---------- Menü ---------- */
+  /* ---------- Zurück-Button ---------- */
+  $("btnBack").onclick=goBack;
+
+  /* ---------- Menü der Übersicht ---------- */
+  $("btnMenuLists").onclick=()=>{
+    openSheet(`<h2>Menü</h2><p class="sub">Einkaufslisten</p>`);
+    const c=$("sheetContent");
+    rowBtn(c,"📤","Alle Listen per WhatsApp senden",()=>{ sendWhatsapp(state.lists); });
+    rowBtn(c,"🔗","Daten exportieren / sichern",exportData);
+    rowBtn(c,"📲","Auf dem Smartphone einrichten",showInstall);
+    addCancel(c);
+  };
+
+  /* ---------- Menü der Artikelansicht ---------- */
   $("btnMenu").onclick=()=>{
     const list=activeList();
     const doneCount=list.items.filter(i=>i.done).length;
-    openSheet(`<h2>Menü</h2><p class="sub">Aktuelle Liste: ${esc(list.name)}</p>`);
+    openSheet(`<h2>Menü</h2><p class="sub">Liste: ${esc(list.name)}</p>`);
     const c=$("sheetContent");
     rowBtn(c,"✅","Erledigte entfernen"+(doneCount?` (${doneCount})`:""),()=>{
       list.items=list.items.filter(i=>!i.done); save(); closeSheet(); render(); toast("Erledigte entfernt");
@@ -664,8 +775,6 @@
     rowBtn(c,"🧹","Liste komplett leeren",()=>{
       if(confirm(`Alle Artikel aus „${list.name}" löschen?`)){ list.items=[]; save(); closeSheet(); render(); }
     });
-    rowBtn(c,"🔗","Daten exportieren / sichern",exportData);
-    rowBtn(c,"📲","Auf dem Smartphone einrichten",showInstall);
     addCancel(c);
   };
 
@@ -711,9 +820,7 @@
 
   /* ---------- Utils ---------- */
   function esc(s){ return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
-  let toastT=null;
   function toast(msg){ toastEl.textContent=msg; toastEl.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove("show"),1800); }
-  let hintT=null;
   function hint(msg){ hintEl.textContent=msg; if(msg && !msg.startsWith("🎙️") && !msg.startsWith("…")){ clearTimeout(hintT); hintT=setTimeout(()=>{ if(hintEl.textContent===msg) hintEl.textContent=""; },3200); } }
 
   /* ---------- Web-App-Manifest dynamisch ---------- */
