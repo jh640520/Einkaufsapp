@@ -728,6 +728,14 @@
     document.head.appendChild(link);
   })();
 
+  /* ---------- Service Worker für robusten Offline-Betrieb ---------- */
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",()=>{
+      // relativer Pfad -> Scope ist das Verzeichnis der App (auch unter /Einkaufsapp/)
+      navigator.serviceWorker.register("sw.js").catch(()=>{ /* offline-Cache optional, App läuft auch ohne */ });
+    });
+  }
+
   render();
 })();
 </script>
