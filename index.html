@@ -268,6 +268,9 @@
   .list-card .lc-chev svg{width:20px;height:20px;display:block;}
   .list-card.new{border-style:dashed;border-color:var(--leaf-2);background:transparent;box-shadow:none;justify-content:center;color:var(--leaf);font-weight:700;font-size:1.02rem;padding:18px;}
   .list-card.new .lc-plus{font-size:1.3rem;line-height:1;}
+
+  /* JH20261117: Geteilte Liste (Empfängeransicht) */
+  .shared-title{font-family:"Fraunces",serif;font-weight:600;font-size:1.2rem;margin:18px 6px 2px;}
 </style>
 </head>
 <body>
@@ -306,6 +309,13 @@
         </button>
       </div>
     </div>
+    <!-- JH20261117: Kopf der geteilten Liste (Empfängeransicht) -->
+    <div class="topbar" id="headerShared" hidden>
+      <div class="brand">
+        <span class="mark">🛒</span>
+        <h1 id="sharedTitle">Geteilte Liste</h1>
+      </div>
+    </div>
   </header>
 
   <!-- Ansicht 1: Listenübersicht -->
@@ -319,6 +329,15 @@
       <span class="progress" id="progress"></span>
     </div>
     <ul class="items" id="items"></ul>
+  </main>
+
+  <!-- JH20261117: Ansicht 3: per Link geteilte Liste (nur Abhaken, eigene Listen bleiben unberührt) -->
+  <main id="viewShared" hidden>
+    <div class="list-head">
+      <span class="progress" id="sharedProgress"></span>
+    </div>
+    <div id="sharedLists"></div>
+    <button class="btn-ghost" id="btnSharedClose">Eigene Einkaufslisten öffnen</button>
   </main>
 </div>
 
@@ -379,17 +398,25 @@
         progressEl=$("progress"), toastEl=$("toast");
   const viewLists=$("viewLists"), viewItems=$("viewItems"),
         headerLists=$("headerLists"), headerItems=$("headerItems"), composerEl=$("composer");
+  // JH20261117: Elemente der geteilten Liste
+  const viewShared=$("viewShared"), headerShared=$("headerShared"),
+        sharedListsEl=$("sharedLists"), sharedProgressEl=$("sharedProgress");
 
   /* ---------- Ansicht (Übersicht <-> Detail) ---------- */
-  let currentView = "lists";   // "lists" = Übersicht, "items" = Artikel einer Liste
+  let currentView = "lists";   // "lists" = Übersicht, "items" = Artikel einer Liste, "shared" = geteilte Liste (JH20261117)
+  let shared = null;           // JH20261117: {key, data, checked} der per Link empfangenen Liste
 
   function updateChrome(){
-    const inItems = currentView==="items";
-    headerLists.hidden = inItems;
-    headerItems.hidden = !inItems;
-    viewLists.hidden   = inItems;
-    viewItems.hidden   = !inItems;
-    composerEl.hidden  = !inItems;   // Eingabe/Mikro nur in der Artikelansicht
+    const inItems  = currentView==="items";
+    const inShared = currentView==="shared";   // JH20261117
+    const inLists  = !inItems && !inShared;
+    headerLists.hidden  = !inLists;
+    headerItems.hidden  = !inItems;
+    headerShared.hidden = !inShared;
+    viewLists.hidden    = !inLists;
+    viewItems.hidden    = !inItems;
+    viewShared.hidden   = !inShared;
+    composerEl.hidden   = !inItems;   // Eingabe/Mikro nur in der Artikelansicht
   }
 
   function openList(id){
@@ -409,6 +436,7 @@
   function render(){
     updateChrome();
     if(currentView==="items") renderItems();
+    else if(currentView==="shared") renderShared();   // JH20261117
     else renderLists();
   }
 
@@ -742,13 +770,123 @@
   }
 
   function sendWhatsapp(lists){
-    const txt=buildText(lists);
+    let txt=buildText(lists);   // JH20261117: let statt const, da der Link angehängt wird
     if(txt.trim()==="🛒 Einkaufsliste"){ toast("Liste ist leer"); closeSheet(); return; }
     closeSheet();
+    // JH20261117: Link zum Abhaken der Artikel durch den Empfänger anhängen
+    const link=buildShareLink(lists);
+    if(link && link.length<=MAX_LINK_LEN) txt+="\n\n✅ Zum Abhaken:\n"+link;
+    else if(link) toast("Liste zu lang für den Abhak-Link – nur Text gesendet");
     const url="https://wa.me/?text="+encodeURIComponent(txt);
     // Erst native Teilen-Funktion versuchen (Empfänger frei wählbar), sonst direkt WhatsApp
     window.open(url,"_blank");
   }
+
+  /* ---------- Geteilte Liste per Link (JH20261117) ---------- */
+  const SHARE_PREFIX = "#s=";
+  const MAX_LINK_LEN = 6000;   // längere Links werden nicht angehängt, es geht nur der Text raus
+
+  function b64uEncode(str){
+    const bytes=new TextEncoder().encode(str);
+    let bin=""; bytes.forEach(b=>{ bin+=String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  }
+  function b64uDecode(s){
+    s=s.replace(/-/g,"+").replace(/_/g,"/");
+    while(s.length%4) s+="=";
+    const bin=atob(s);
+    return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));
+  }
+  function hashStr(s){
+    let h=5381;
+    for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0;
+    return (h>>>0).toString(36);
+  }
+
+  // Link auf diese App, die Liste(n) steckt komprimiert im Teil nach dem "#" (wird nicht an einen Server gesendet)
+  function buildShareLink(lists){
+    const data={v:1, l:lists.map(l=>{
+      const open=l.items.filter(i=>!i.done);
+      const src=open.length?open:l.items;   // gleiche Auswahl wie im Text
+      return {n:l.name, e:l.emoji, i:src.map(i=>[i.name, i.qty||1, i.unit||""])};
+    }).filter(x=>x.i.length)};
+    if(!data.l.length) return "";
+    return location.href.split("#")[0]+SHARE_PREFIX+b64uEncode(JSON.stringify(data));
+  }
+
+  // Liest eine geteilte Liste aus dem Link; true, wenn gültig
+  function readSharedFromHash(){
+    if(location.hash.indexOf(SHARE_PREFIX)!==0) return false;
+    const payload=location.hash.slice(SHARE_PREFIX.length);
+    try{
+      const d=JSON.parse(b64uDecode(payload));
+      if(!d || d.v!==1 || !Array.isArray(d.l)) return false;
+      const key="einkaufsliste.shared."+hashStr(payload);   // Haken je Link getrennt von den eigenen Listen
+      let checked={};
+      try{ checked=JSON.parse(localStorage.getItem(key))||{}; }catch(e){}
+      shared={key, data:d, checked};
+      return true;
+    }catch(e){ return false; }
+  }
+
+  function renderShared(){
+    sharedListsEl.innerHTML="";
+    let total=0, done=0;
+    shared.data.l.forEach((l,li)=>{
+      if(!l || !Array.isArray(l.i)) return;
+      const sec=document.createElement("section");
+      const h=document.createElement("h2");
+      h.className="shared-title";
+      h.textContent=`${l.e||"🛒"} ${l.n||"Liste"}`;
+      sec.appendChild(h);
+      const ul=document.createElement("ul");
+      ul.className="items";
+      // offene zuerst, erledigte unten (wie in den eigenen Listen)
+      l.i.map((it,ii)=>({it, key:li+":"+ii}))
+        .sort((a,b)=>(shared.checked[a.key]?1:0)-(shared.checked[b.key]?1:0))
+        .forEach(({it,key})=>{
+          const isDone=!!shared.checked[key];
+          total++; if(isDone) done++;
+          ul.appendChild(renderSharedItem(it,key,isDone));
+        });
+      sec.appendChild(ul);
+      sharedListsEl.appendChild(sec);
+    });
+    sharedProgressEl.textContent = total ? `${done}/${total} erledigt` : "";
+  }
+
+  function renderSharedItem(it,key,isDone){
+    const a=Array.isArray(it)?it:[];
+    const qty=Number(a[1])||1, unit=String(a[2]||"");
+    const showBadge = qty!==1 || unit;
+    const qtyTxt = qty!==1 ? String(qty).replace(".",",") : "1";
+    const li=document.createElement("li");
+    li.className="item"+(isDone?" done":"");
+    li.innerHTML=`
+      <button class="check" aria-label="Erledigt umschalten">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </button>
+      ${showBadge?`<span class="qty-badge">${qtyTxt}${unit?`<small>${esc(unit)}</small>`:""}</span>`:""}
+      <span class="name">${esc(a[0]||"")}</span>`;
+    const toggle=()=>{
+      if(shared.checked[key]) delete shared.checked[key]; else shared.checked[key]=true;
+      try{ localStorage.setItem(shared.key, JSON.stringify(shared.checked)); }catch(e){}
+      render();
+    };
+    li.querySelector(".check").onclick=toggle;
+    li.querySelector(".name").onclick=toggle;
+    return li;
+  }
+
+  // Zurück zu den eigenen Listen (Link-Teil aus der Adresse entfernen, damit ein Neuladen nicht wieder die geteilte Liste zeigt)
+  $("btnSharedClose").onclick=()=>{
+    try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+    shared=null; currentView="lists"; render();
+  };
+  // Link wird geöffnet, während die App schon läuft
+  window.addEventListener("hashchange",()=>{
+    if(readSharedFromHash()){ currentView="shared"; render(); }
+  });
 
   /* ---------- Zurück-Button ---------- */
   $("btnBack").onclick=goBack;
@@ -842,6 +980,9 @@
       navigator.serviceWorker.register("sw.js").catch(()=>{ /* offline-Cache optional, App läuft auch ohne */ });
     });
   }
+
+  // JH20261117: Aufruf über Link mit geteilter Liste -> Empfängeransicht statt eigener Listen
+  if(readSharedFromHash()) currentView="shared";
 
   render();
 })();
